@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dice Tower Collapse Odds</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-0: #f7f7f5;
+    --surface-1: #ffffff;
+    --border: #e2e2e0;
+    --grid: #ececea;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --series-1-hover: #1b64be;
+    --accent-ink: #1b64be;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-0: #111111;
+      --surface-1: #191919;
+      --border: #2e2e2e;
+      --grid: #2a2a2a;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --series-1-hover: #6aabf1;
+      --accent-ink: #84b9f3;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --border: #2e2e2e;
+    --grid: #2a2a2a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --series-1-hover: #6aabf1;
+    --accent-ink: #84b9f3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body.viz-root {
+    background: var(--surface-0);
+    color: var(--text-primary);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 20px 16px 40px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--text-secondary); margin: 0 0 18px; }
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-end; }
+  .ctl label.head {
+    display: block; font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--text-secondary); margin-bottom: 6px;
+  }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--text-primary);
+    padding: 7px 12px; cursor: pointer; min-width: 40px;
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--series-1); color: #fff; font-weight: 600; }
+  .seg button:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+  input[type=number] {
+    font: inherit; width: 84px; padding: 6px 8px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .tile .k { font-size: 12px; color: var(--text-secondary); }
+  .tile .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .n { font-size: 12px; color: var(--text-secondary); }
+  .chart-title { font-weight: 600; margin: 0 0 2px; }
+  .chart-sub { color: var(--text-secondary); font-size: 13px; margin: 0 0 8px; }
+  #chart { position: relative; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .axis text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid line { stroke: var(--grid); stroke-width: 1; }
+  .baseline { stroke: var(--text-secondary); stroke-width: 1; }
+  .bar { fill: var(--series-1); }
+  .bar.hot { fill: var(--series-1-hover); }
+  .median-line { stroke: var(--text-primary); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .median-lbl { fill: var(--text-primary); font-size: 11px; font-weight: 600; }
+  .tip {
+    position: absolute; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: nowrap; opacity: 0; transition: opacity .08s;
+    font-variant-numeric: tabular-nums;
+  }
+  .tip b { display: block; margin-bottom: 2px; }
+  .tip .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--series-1); margin-right: 6px; vertical-align: -1px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; font-variant-numeric: tabular-nums; font-size: 14px; }
+  th, td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+  .note { color: var(--text-secondary); font-size: 13px; margin: 6px 0 0; }
+  .theme-toggle { float: right; font: inherit; font-size: 13px; background: none; border: 1px solid var(--border); color: var(--text-secondary); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <button class="theme-toggle" id="theme" type="button">Toggle theme</button>
+  <h1>Dice Tower Collapse Odds</h1>
+  <p class="sub">Roll the pool, remove the dice that come up on the removal faces, and repeat. The tower falls on the first roll that leaves the pool at or below the end threshold.</p>
+
+  <div class="card controls" role="group" aria-label="Settings">
+    <div class="ctl">
+      <label class="head" id="lbl-remove">Remove</label>
+      <div class="seg" id="remove" aria-labelledby="lbl-remove">
+        <button type="button" data-v="1" aria-pressed="true">1s only</button>
+        <button type="button" data-v="2" aria-pressed="false">1s and 2s</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <label class="head" id="lbl-end">End when pool is at or below</label>
+      <div class="seg" id="end" aria-labelledby="lbl-end">
+        <button type="button" data-v="0" aria-pressed="false">0</button>
+        <button type="button" data-v="1" aria-pressed="false">1</button>
+        <button type="button" data-v="2" aria-pressed="false">2</button>
+        <button type="button" data-v="3" aria-pressed="false">3</button>
+        <button type="button" data-v="4" aria-pressed="false">4</button>
+        <button type="button" data-v="5" aria-pressed="true">5</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <label class="head" for="pool">Starting pool (d6)</label>
+      <input type="number" id="pool" min="10" max="300" step="1" value="100">
+    </div>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card" style="margin-top:14px">
+    <p class="chart-title">Chance the tower falls on each roll</p>
+    <p class="chart-sub" id="chart-sub"></p>
+    <div id="chart"><div class="tip" id="tip"></div></div>
+    <p class="note">Exact probabilities, not a simulation. After <i>k</i> rolls each die has survived with probability <i>s<sup>k</sup></i> (<i>s</i> = 5/6 or 4/6), so the number left is binomial. Hover or tap a bar for details. Rolls with under 0.05% chance are trimmed from the edges.</p>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Table view</summary>
+      <table>
+        <thead><tr><th>Roll</th><th>Falls on this roll</th><th>Fallen by this roll</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </details>
+  </div>
+</div>
+
+<script>
+(function () {
+  var state = { remove: 1, end: 5, pool: 100 };
+
+  // ---------- math ----------
+  function logFact(n) { var s = 0; for (var i = 2; i <= n; i++) s += Math.log(i); return s; }
+  var LF = [];
+  function lf(n) { if (LF[n] === undefined) LF[n] = logFact(n); return LF[n]; }
+
+  // P(Binomial(n, p) <= t)
+  function binomCdf(n, p, t) {
+    if (p <= 0) return 1;
+    if (p >= 1) return t >= n ? 1 : 0;
+    var lp = Math.log(p), lq = Math.log1p(-p), sum = 0;
+    for (var i = 0; i <= Math.min(t, n); i++) {
+      sum += Math.exp(lf(n) - lf(i) - lf(n - i) + i * lp + (n - i) * lq);
+    }
+    return Math.min(1, sum);
+  }
+
+  function compute() {
+    var s = (6 - state.remove) / 6, n = state.pool, t = state.end;
+    var cdf = [binomCdf(n, 1, t)]; // k = 0: no rolls yet, all dice present
+    var k = 0;
+    while (cdf[k] < 0.99999 && k < 2000) { k++; cdf.push(binomCdf(n, Math.pow(s, k), t)); }
+    var pmf = cdf.map(function (c, i) { return i === 0 ? c : c - cdf[i - 1]; });
+    var mean = 0;
+    for (var j = 0; j < cdf.length; j++) mean += 1 - cdf[j];
+    function q(p) { for (var i = 0; i < cdf.length; i++) if (cdf[i] >= p) return i; return cdf.length - 1; }
+    var mode = 1;
+    for (var m = 1; m < pmf.length; m++) if (pmf[m] > pmf[mode]) mode = m;
+    // display window
+    var lo = 1; while (lo < pmf.length - 1 && pmf[lo] < 0.0005) lo++;
+    var hi = pmf.length - 1; while (hi > lo && pmf[hi] < 0.0005) hi--;
+    return { cdf: cdf, pmf: pmf, mean: mean, mode: mode, q10: q(0.1), q50: q(0.5), q90: q(0.9), q99: q(0.99), lo: lo, hi: hi };
+  }
+
+  function pct(x) {
+    var v = x * 100;
+    if (v >= 99.95 && v < 100) return ">99.9%";
+    if (v > 0 && v < 0.1) return "<0.1%";
+    return v.toFixed(1) + "%";
+  }
+
+  // ---------- render ----------
+  var chartEl = document.getElementById("chart");
+  var tip = document.getElementById("tip");
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var a in attrs) e.setAttribute(a, attrs[a]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function niceMax(v) {
+    var steps = [1, 2, 2.5, 5, 10];
+    var mag = Math.pow(10, Math.floor(Math.log10(v)));
+    for (var i = 0; i < steps.length; i++) if (steps[i] * mag >= v) return steps[i] * mag;
+    return 10 * mag;
+  }
+
+  function render() {
+    var r = compute();
+    var removeTxt = state.remove === 1 ? "1s" : "1s and 2s";
+
+    document.getElementById("chart-sub").textContent =
+      state.pool + "d6, removing " + removeTxt + ", ending at " + state.end + " or fewer dice";
+
+    // tiles
+    var tiles = [
+      ["Average", r.mean.toFixed(1), "rolls"],
+      ["Most likely", String(r.mode), pct(r.pmf[r.mode]) + " chance"],
+      ["Median", String(r.q50), "half of games over"],
+      ["10% over by", String(r.q10), "roll"],
+      ["90% over by", String(r.q90), "roll"],
+      ["99% over by", String(r.q99), "roll"]
+    ];
+    document.getElementById("tiles").innerHTML = tiles.map(function (t) {
+      return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="n">' + t[2] + '</div></div>';
+    }).join("");
+
+    // chart
+    var old = chartEl.querySelector("svg"); if (old) old.remove();
+    var W = Math.max(320, chartEl.clientWidth || 800), H = Math.round(Math.min(380, Math.max(240, W * 0.45)));
+    var m = { t: 18, r: 8, b: 34, l: 40 };
+    var iw = W - m.l - m.r, ih = H - m.t - m.b;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Bar chart of the chance the tower falls on each roll" });
+    chartEl.insertBefore(svg, tip);
+
+    var rolls = []; for (var k = r.lo; k <= r.hi; k++) rolls.push(k);
+    var maxP = 0; rolls.forEach(function (k) { maxP = Math.max(maxP, r.pmf[k]); });
+    var yMax = niceMax(maxP * 100) / 100;
+    var y = function (v) { return m.t + ih - (v / yMax) * ih; };
+    var band = iw / rolls.length;
+    var gap = Math.min(2, band * 0.2);
+    var bw = Math.max(1, band - gap);
+    var x = function (i) { return m.l + i * band + gap / 2; };
+
+    // grid + y axis
+    var g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+    for (var gi = 0; gi <= 4; gi++) {
+      var v = yMax * gi / 4, yy = y(v);
+      if (gi > 0) el("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy }, g);
+      var tx = el("text", { x: m.l - 6, y: yy + 4, "text-anchor": "end" }, ax);
+      tx.textContent = (v * 100).toFixed(yMax * 100 < 10 ? 1 : 0) + "%";
+    }
+    el("line", { class: "baseline", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }, svg);
+
+    // x ticks
+    var every = Math.max(1, Math.ceil(rolls.length / Math.floor(iw / 34)));
+    rolls.forEach(function (k, i) {
+      if ((k - r.lo) % every !== 0) return;
+      var t = el("text", { x: x(i) + bw / 2, y: H - m.b + 16, "text-anchor": "middle" }, ax);
+      t.textContent = k;
+    });
+    var xl = el("text", { x: m.l + iw / 2, y: H - 2, "text-anchor": "middle" }, ax);
+    xl.textContent = "Roll number";
+
+    // bars (rounded top, flat at baseline)
+    var bars = [];
+    rolls.forEach(function (k, i) {
+      var top = y(r.pmf[k]), bottom = y(0), h = Math.max(0, bottom - top);
+      var rad = Math.min(4, bw / 2, h);
+      var x0 = x(i), x1 = x0 + bw;
+      var d = "M" + x0 + "," + bottom + "V" + (top + rad) + "Q" + x0 + "," + top + " " + (x0 + rad) + "," + top +
+              "H" + (x1 - rad) + "Q" + x1 + "," + top + " " + x1 + "," + (top + rad) + "V" + bottom + "Z";
+      bars.push(el("path", { class: "bar", d: d }, svg));
+    });
+
+    // median marker
+    var mi = rolls.indexOf(r.q50);
+    if (mi >= 0) {
+      var mx = x(mi) + bw / 2;
+      el("line", { class: "median-line", x1: mx, x2: mx, y1: m.t - 4, y2: y(0) }, svg);
+      var ml = el("text", { class: "median-lbl", x: mx + 5, y: m.t + 6 }, svg);
+      ml.textContent = "Median " + r.q50;
+    }
+
+    // hit targets (full column height)
+    var hot = -1;
+    var hits = el("g", {}, svg);
+    rolls.forEach(function (k, i) {
+      var h = el("rect", { x: m.l + i * band, y: m.t, width: band, height: ih, fill: "transparent" }, hits);
+      function show(ev) {
+        if (hot >= 0) bars[hot].classList.remove("hot");
+        hot = i; bars[i].classList.add("hot");
+        tip.innerHTML = "<b>Roll " + k + "</b><span class='sw'></span>Falls on this roll: " + pct(r.pmf[k]) +
+                        "<br>Fallen by this roll: " + pct(r.cdf[k]);
+        tip.style.opacity = 1;
+        var scale = chartEl.clientWidth / W;
+        var cx = (m.l + i * band + band / 2) * scale;
+        var tw = tip.offsetWidth;
+        var left = Math.min(Math.max(0, cx - tw / 2), chartEl.clientWidth - tw);
+        tip.style.left = left + "px";
+        tip.style.top = Math.max(0, y(r.pmf[k]) * scale - tip.offsetHeight - 10) + "px";
+      }
+      h.addEventListener("mouseenter", show);
+      h.addEventListener("click", show);
+      h.addEventListener("touchstart", show, { passive: true });
+    });
+    svg.addEventListener("mouseleave", function () {
+      tip.style.opacity = 0;
+      if (hot >= 0) bars[hot].classList.remove("hot");
+      hot = -1;
+    });
+
+    // table
+    document.getElementById("tbody").innerHTML = rolls.map(function (k) {
+      return "<tr><td>" + k + "</td><td>" + pct(r.pmf[k]) + "</td><td>" + pct(r.cdf[k]) + "</td></tr>";
+    }).join("");
+  }
+
+  // ---------- controls ----------
+  function wireSeg(id, key) {
+    var root = document.getElementById(id);
+    root.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      root.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      state[key] = +b.dataset.v;
+      render();
+    });
+  }
+  wireSeg("remove", "remove");
+  wireSeg("end", "end");
+  document.getElementById("pool").addEventListener("input", function (e) {
+    var v = Math.round(+e.target.value);
+    if (v >= 10 && v <= 300) { state.pool = v; render(); }
+  });
+  document.getElementById("theme").addEventListener("click", function () {
+    var root = document.documentElement;
+    var dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+  });
+  var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(render, 120); });
+
+  render();
+})();
+</script>
+</body>
+</html>
