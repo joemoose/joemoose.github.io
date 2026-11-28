@@ -119,6 +119,17 @@
 
   <div class="card controls" role="group" aria-label="Settings">
     <div class="ctl">
+      <label class="head" id="lbl-die">Die</label>
+      <div class="seg" id="die" aria-labelledby="lbl-die">
+        <button type="button" data-v="4" aria-pressed="false">d4</button>
+        <button type="button" data-v="6" aria-pressed="true">d6</button>
+        <button type="button" data-v="8" aria-pressed="false">d8</button>
+        <button type="button" data-v="10" aria-pressed="false">d10</button>
+        <button type="button" data-v="12" aria-pressed="false">d12</button>
+        <button type="button" data-v="20" aria-pressed="false">d20</button>
+      </div>
+    </div>
+    <div class="ctl">
       <label class="head" id="lbl-remove">Remove</label>
       <div class="seg" id="remove" aria-labelledby="lbl-remove">
         <button type="button" data-v="1" aria-pressed="true">1s only</button>
@@ -137,7 +148,7 @@
       </div>
     </div>
     <div class="ctl">
-      <label class="head" for="pool">Starting pool (d6)</label>
+      <label class="head" for="pool">Starting pool</label>
       <input type="number" id="pool" min="10" max="300" step="1" value="100">
     </div>
   </div>
@@ -148,7 +159,7 @@
     <p class="chart-title">Chance the tower falls on each roll</p>
     <p class="chart-sub" id="chart-sub"></p>
     <div id="chart"><div class="tip" id="tip"></div></div>
-    <p class="note">Exact probabilities, not a simulation. After <i>k</i> rolls each die has survived with probability <i>s<sup>k</sup></i> (<i>s</i> = 5/6 or 4/6), so the number left is binomial. Hover or tap a bar for details. Rolls with under 0.05% chance are trimmed from the edges.</p>
+    <p class="note">Exact probabilities, not a simulation. After <i>k</i> rolls each die has survived with probability <i>s<sup>k</sup></i> (for a d<i>N</i>, <i>s</i> = (<i>N</i>−1)/<i>N</i> removing 1s, or (<i>N</i>−2)/<i>N</i> removing 1s and 2s), so the number left is binomial. Hover or tap a bar for details. Rolls with under 0.05% chance are trimmed from the edges.</p>
   </div>
 
   <div class="card">
@@ -164,7 +175,7 @@
 
 <script>
 (function () {
-  var state = { remove: 1, end: 5, pool: 100 };
+  var state = { die: 6, remove: 1, end: 5, pool: 100 };
 
   // ---------- math ----------
   function logFact(n) { var s = 0; for (var i = 2; i <= n; i++) s += Math.log(i); return s; }
@@ -183,10 +194,10 @@
   }
 
   function compute() {
-    var s = (6 - state.remove) / 6, n = state.pool, t = state.end;
+    var s = (state.die - state.remove) / state.die, n = state.pool, t = state.end;
     var cdf = [binomCdf(n, 1, t)]; // k = 0: no rolls yet, all dice present
     var k = 0;
-    while (cdf[k] < 0.99999 && k < 2000) { k++; cdf.push(binomCdf(n, Math.pow(s, k), t)); }
+    while (cdf[k] < 0.99999 && k < 5000) { k++; cdf.push(binomCdf(n, Math.pow(s, k), t)); }
     var pmf = cdf.map(function (c, i) { return i === 0 ? c : c - cdf[i - 1]; });
     var mean = 0;
     for (var j = 0; j < cdf.length; j++) mean += 1 - cdf[j];
@@ -229,7 +240,7 @@
     var removeTxt = state.remove === 1 ? "1s" : "1s and 2s";
 
     document.getElementById("chart-sub").textContent =
-      state.pool + "d6, removing " + removeTxt + ", ending at " + state.end + " or fewer dice";
+      state.pool + "d" + state.die + ", removing " + removeTxt + ", ending at " + state.end + " or fewer dice";
 
     // tiles
     var tiles = [
@@ -267,7 +278,7 @@
       var v = yMax * gi / 4, yy = y(v);
       if (gi > 0) el("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy }, g);
       var tx = el("text", { x: m.l - 6, y: yy + 4, "text-anchor": "end" }, ax);
-      tx.textContent = (v * 100).toFixed(yMax * 100 < 10 ? 1 : 0) + "%";
+      var pv = Math.round(v * 1000) / 10; tx.textContent = (Number.isInteger(pv) ? pv : pv.toFixed(1)) + "%";
     }
     el("line", { class: "baseline", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }, svg);
 
@@ -345,6 +356,7 @@
       render();
     });
   }
+  wireSeg("die", "die");
   wireSeg("remove", "remove");
   wireSeg("end", "end");
   document.getElementById("pool").addEventListener("input", function (e) {
